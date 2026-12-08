@@ -100,16 +100,19 @@ func (cf *cachingFetcher) FetchBlob(ctx context.Context, req *remoteasset.FetchB
 		return response, nil
 	}
 
-	// Cache fetched blob with single URI
-	assetRef := storage.NewAssetReference([]string{response.Uri}, removeVolatileQualifiers(response.Qualifiers))
+	// Cache fetched blob with single URI. The URI is empty for a request
+	// that joined a coalesced fetch by checksum.
+	stableQualifiers := removeVolatileQualifiers(response.Qualifiers)
 	assetData := storage.NewBlobAsset(response.BlobDigest, getDefaultTimestamp())
-	err = cf.assetStore.Put(ctx, assetRef, assetData, digestFunction)
-	if err != nil {
-		return response, err
+	if response.Uri != "" {
+		err = cf.assetStore.Put(ctx, storage.NewAssetReference([]string{response.Uri}, stableQualifiers), assetData, digestFunction)
+		if err != nil {
+			return response, err
+		}
 	}
 	if len(req.Uris) > 1 {
 		// Cache fetched blob with list of URIs
-		assetRef = storage.NewAssetReference(req.Uris, assetRef.Qualifiers)
+		assetRef := storage.NewAssetReference(req.Uris, stableQualifiers)
 		err = cf.assetStore.Put(ctx, assetRef, assetData, digestFunction)
 		if err != nil {
 			return response, err

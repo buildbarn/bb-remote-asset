@@ -524,6 +524,24 @@ func TestFetchBlobCachingByChecksum(t *testing.T) {
 		require.Error(t, err)
 	})
 
+	t.Run("NoURIStoredOnlyUnderChecksum", func(t *testing.T) {
+		uri := "https://bucket.s3.amazonaws.com/archive.tar.gz?X-Amz-Signature=3"
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, refDigest([]string{uri}, qualifiers)).Return(nil, notFound),
+			backend.EXPECT().Get(ctx, checksumRefDigest).Return(nil, notFound),
+			mockFetcher.EXPECT().FetchBlob(ctx, request).Return(&remoteasset.FetchBlobResponse{
+				Status:     status.New(codes.OK, "Success!").Proto(),
+				Qualifiers: qualifiers,
+				BlobDigest: blobDigest,
+			}, nil),
+			backend.EXPECT().Put(ctx, checksumRefDigest, gomock.Any()).Return(nil),
+		)
+		_, err := cachingFetcher.FetchBlob(ctx, request)
+		require.NoError(t, err)
+	})
+
 	t.Run("MismatchedDigestNotStoredUnderChecksum", func(t *testing.T) {
 		uri := "https://example.com/unverified"
 		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}

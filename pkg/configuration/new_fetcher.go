@@ -64,6 +64,7 @@ func NewFetcherFromConfiguration(configuration *pb.FetcherConfiguration,
 			return nil, status.Errorf(codes.InvalidArgument, "Fetcher configuration is invalid as no supported Fetchers are defined.")
 		}
 	}
+	fetcher = fetch.NewCoalescingFetcher(fetcher)
 	if assetStore != nil {
 		fetcher = fetch.NewCachingFetcher(fetcher, assetStore)
 	}
