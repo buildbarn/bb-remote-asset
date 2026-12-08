@@ -54,6 +54,16 @@ message FetcherConfiguration {
   // that knows a digest.
   bool cache_by_checksum = 6;
 
+  // Optional: let concurrent FetchBlob requests for the same blob share
+  // one fetch from the backend instead of each starting its own.
+  // Requests share a fetch if they carry the same checksum.sri and
+  // bazel.canonical_id qualifiers, whatever their URIs, or, without
+  // checksum.sri, the same URIs and non-volatile qualifiers. A request
+  // that joins by checksum accepts the result only if the blob's digest
+  // matches the checksum. The shared fetch runs until it completes or
+  // every request waiting on it is cancelled.
+  bool coalesce_concurrent_fetches = 7;
+
   message HttpFetcherConfiguration {
     // Formerly used to specify CAS
     reserved 1;
