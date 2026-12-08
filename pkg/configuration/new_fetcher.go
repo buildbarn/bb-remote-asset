@@ -65,7 +65,7 @@ func NewFetcherFromConfiguration(configuration *pb.FetcherConfiguration,
 		}
 	}
 	if assetStore != nil {
-		fetcher = fetch.NewCachingFetcher(fetcher, assetStore)
+		fetcher = fetch.NewCachingFetcher(fetcher, assetStore, configuration.GetCacheByChecksum())
 	}
 	if configuration.Policy != nil {
 		var err error
