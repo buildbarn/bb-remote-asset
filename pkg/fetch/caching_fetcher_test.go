@@ -2,6 +2,8 @@ package fetch_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"testing"
 	"time"
 
@@ -44,7 +46,7 @@ func TestFetchBlobCaching(t *testing.T) {
 	backend := mock.NewMockBlobAccess[*asset.Asset](ctrl)
 	assetStore := storage.NewBlobAccessAssetStore(backend)
 	mockFetcher := mock.NewMockFetcher(ctrl)
-	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore)
+	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore, false)
 
 	t.Run("Success", func(t *testing.T) {
 		backendGetCall := backend.EXPECT().Get(ctx, refDigest).Return(nil, status.Error(codes.NotFound, "Blob not found"))
@@ -100,7 +102,7 @@ func TestFetchDirectoryCaching(t *testing.T) {
 	backend := mock.NewMockBlobAccess[*asset.Asset](ctrl)
 	assetStore := storage.NewBlobAccessAssetStore(backend)
 	mockFetcher := mock.NewMockFetcher(ctrl)
-	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore)
+	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore, false)
 
 	t.Run("Success", func(t *testing.T) {
 		backendGetCall := backend.EXPECT().Get(ctx, refDigest).Return(nil, status.Error(codes.NotFound, "Directory not found"))
@@ -167,7 +169,7 @@ func TestCachingFetcherExpiry(t *testing.T) {
 		Code:    5,
 		Message: "Not found",
 	})
-	cacheFetcher := fetch.NewCachingFetcher(baseFetcher, assetStore)
+	cacheFetcher := fetch.NewCachingFetcher(baseFetcher, assetStore, false)
 
 	_, err = cacheFetcher.FetchBlob(ctx, request)
 
@@ -210,7 +212,7 @@ func TestCachingFetcherOldestContentAccepted(t *testing.T) {
 		Code:    5,
 		Message: "Not found",
 	})
-	cacheFetcher := fetch.NewCachingFetcher(baseFetcher, assetStore)
+	cacheFetcher := fetch.NewCachingFetcher(baseFetcher, assetStore, false)
 
 	_, err = cacheFetcher.FetchBlob(ctx, request)
 	errAsStatus := status.Convert(err)
@@ -251,7 +253,7 @@ func TestFetchBlobVolatileQualifiersIgnored(t *testing.T) {
 	backend := mock.NewMockBlobAccess[*asset.Asset](ctrl)
 	assetStore := storage.NewBlobAccessAssetStore(backend)
 	mockFetcher := mock.NewMockFetcher(ctrl)
-	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore)
+	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore, false)
 
 	// 1st fetch is a cache miss, and we'll record the digest used.
 	var firstDigest bb_digest.Digest
@@ -355,7 +357,7 @@ func TestFetchDirectoryVolatileQualifiersIgnored(t *testing.T) {
 	backend := mock.NewMockBlobAccess[*asset.Asset](ctrl)
 	assetStore := storage.NewBlobAccessAssetStore(backend)
 	mockFetcher := mock.NewMockFetcher(ctrl)
-	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore)
+	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore, false)
 
 	// 1st fetch is a cache miss, and we'll record the digest used.
 	var firstDigest bb_digest.Digest
@@ -425,4 +427,130 @@ func TestFetchDirectoryVolatileQualifiersIgnored(t *testing.T) {
 		})
 	_, err = cachingFetcher.FetchDirectory(ctx, req3)
 	require.NoError(t, err)
+}
+
+func TestFetchBlobCachingByChecksum(t *testing.T) {
+	ctrl, ctx := gomock.WithContext(context.Background(), t)
+
+	instanceName, err := bb_digest.NewInstanceName("")
+	require.NoError(t, err)
+	digestFunction, err := instanceName.GetDigestFunction(remoteexecution.DigestFunction_SHA256, 0)
+	require.NoError(t, err)
+
+	blobDigest := &remoteexecution.Digest{Hash: "d0d829c4c0ce64787cb1c998a9c29a109f8ed005633132fda4f29982487b04db", SizeBytes: 123}
+	hashBytes, err := hex.DecodeString(blobDigest.Hash)
+	require.NoError(t, err)
+	checksum := &remoteasset.Qualifier{Name: "checksum.sri", Value: "sha256-" + base64.StdEncoding.EncodeToString(hashBytes)}
+	canonicalID := &remoteasset.Qualifier{Name: "bazel.canonical_id", Value: "s3://bucket/archive.tar.gz"}
+	qualifiers := []*remoteasset.Qualifier{checksum, canonicalID}
+
+	refDigest := func(uris []string, qualifiers []*remoteasset.Qualifier) bb_digest.Digest {
+		_, d, err := storage.SerialiseProto(storage.NewAssetReference(uris, qualifiers), digestFunction)
+		require.NoError(t, err)
+		return d
+	}
+	notFound := status.Error(codes.NotFound, "Blob not found")
+	checksumRefDigest := refDigest(nil, qualifiers)
+
+	backend := mock.NewMockBlobAccess[*asset.Asset](ctrl)
+	assetStore := storage.NewBlobAccessAssetStore(backend)
+	mockFetcher := mock.NewMockFetcher(ctrl)
+	cachingFetcher := fetch.NewCachingFetcher(mockFetcher, assetStore, true)
+
+	t.Run("MissStoresUnderURIAndChecksum", func(t *testing.T) {
+		uri := "https://bucket.s3.amazonaws.com/archive.tar.gz?X-Amz-Signature=1"
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}
+		uriRefDigest := refDigest([]string{uri}, qualifiers)
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, uriRefDigest).Return(nil, notFound),
+			backend.EXPECT().Get(ctx, checksumRefDigest).Return(nil, notFound),
+			mockFetcher.EXPECT().FetchBlob(ctx, request).Return(&remoteasset.FetchBlobResponse{
+				Status:     status.New(codes.OK, "Success!").Proto(),
+				Uri:        uri,
+				Qualifiers: qualifiers,
+				BlobDigest: blobDigest,
+			}, nil),
+			backend.EXPECT().Put(ctx, uriRefDigest, gomock.Any()).Return(nil),
+			backend.EXPECT().Put(ctx, checksumRefDigest, gomock.Any()).DoAndReturn(
+				func(ctx context.Context, digest bb_digest.Digest, a *asset.Asset) error {
+					require.True(t, proto.Equal(a.Digest, blobDigest))
+					return nil
+				},
+			),
+		)
+		response, err := cachingFetcher.FetchBlob(ctx, request)
+		require.NoError(t, err)
+		require.Equal(t, int32(codes.OK), response.Status.Code)
+	})
+
+	t.Run("HitByChecksumWithOtherURI", func(t *testing.T) {
+		uri := "https://bucket.s3.amazonaws.com/archive.tar.gz?X-Amz-Signature=2"
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, refDigest([]string{uri}, qualifiers)).Return(nil, notFound),
+			backend.EXPECT().Get(ctx, checksumRefDigest).Return(storage.NewBlobAsset(blobDigest, nil), nil),
+		)
+		response, err := cachingFetcher.FetchBlob(ctx, request)
+		require.NoError(t, err)
+		require.Equal(t, int32(codes.OK), response.Status.Code)
+		require.Equal(t, uri, response.Uri)
+		require.True(t, proto.Equal(blobDigest, response.BlobDigest))
+	})
+
+	t.Run("OtherCanonicalIDMisses", func(t *testing.T) {
+		uri := "https://mirror.example.com/archive.tar.gz"
+		otherQualifiers := []*remoteasset.Qualifier{checksum, {Name: "bazel.canonical_id", Value: "https://mirror.example.com/archive.tar.gz"}}
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: otherQualifiers}
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, refDigest([]string{uri}, otherQualifiers)).Return(nil, notFound),
+			backend.EXPECT().Get(ctx, refDigest(nil, otherQualifiers)).Return(nil, notFound),
+			mockFetcher.EXPECT().FetchBlob(ctx, request).Return(nil, status.Error(codes.NotFound, "Not Found!")),
+		)
+		_, err := cachingFetcher.FetchBlob(ctx, request)
+		require.Error(t, err)
+	})
+
+	t.Run("MismatchedDigestNotStoredUnderChecksum", func(t *testing.T) {
+		uri := "https://example.com/unverified"
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}
+		otherDigest := &remoteexecution.Digest{Hash: "8d4a8c4e1fa5df6ca8cbbe2a6d6f9b6b8f0b1d1f0e6b8f1d1f0e6b8f1d1f0e6b", SizeBytes: 123}
+		uriRefDigest := refDigest([]string{uri}, qualifiers)
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, uriRefDigest).Return(nil, notFound),
+			backend.EXPECT().Get(ctx, checksumRefDigest).Return(nil, notFound),
+			mockFetcher.EXPECT().FetchBlob(ctx, request).Return(&remoteasset.FetchBlobResponse{
+				Status:     status.New(codes.OK, "Success!").Proto(),
+				Uri:        uri,
+				Qualifiers: qualifiers,
+				BlobDigest: otherDigest,
+			}, nil),
+			backend.EXPECT().Put(ctx, uriRefDigest, gomock.Any()).Return(nil),
+		)
+		_, err := cachingFetcher.FetchBlob(ctx, request)
+		require.NoError(t, err)
+	})
+
+	t.Run("DisabledIgnoresChecksum", func(t *testing.T) {
+		disabled := fetch.NewCachingFetcher(mockFetcher, assetStore, false)
+		uri := "https://bucket.s3.amazonaws.com/archive.tar.gz?X-Amz-Signature=3"
+		request := &remoteasset.FetchBlobRequest{Uris: []string{uri}, Qualifiers: qualifiers}
+		uriRefDigest := refDigest([]string{uri}, qualifiers)
+
+		gomock.InOrder(
+			backend.EXPECT().Get(ctx, uriRefDigest).Return(nil, notFound),
+			mockFetcher.EXPECT().FetchBlob(ctx, request).Return(&remoteasset.FetchBlobResponse{
+				Status:     status.New(codes.OK, "Success!").Proto(),
+				Uri:        uri,
+				Qualifiers: qualifiers,
+				BlobDigest: blobDigest,
+			}, nil),
+			backend.EXPECT().Put(ctx, uriRefDigest, gomock.Any()).Return(nil),
+		)
+		_, err := disabled.FetchBlob(ctx, request)
+		require.NoError(t, err)
+	})
 }
