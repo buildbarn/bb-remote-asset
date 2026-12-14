@@ -112,11 +112,11 @@ func (hf *httpFetcher) FetchBlob(ctx context.Context, req *remoteasset.FetchBlob
 	return nil, util.StatusWrapWithCode(err, codes.NotFound, "Unable to download blob from any provided URI")
 }
 
-func (hf *httpFetcher) FetchDirectory(ctx context.Context, req *remoteasset.FetchDirectoryRequest) (*remoteasset.FetchDirectoryResponse, error) {
+func (*httpFetcher) FetchDirectory(ctx context.Context, req *remoteasset.FetchDirectoryRequest) (*remoteasset.FetchDirectoryResponse, error) {
 	return nil, status.Errorf(codes.PermissionDenied, "HTTP Fetching of directories is not supported!")
 }
 
-func (hf *httpFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
+func (*httpFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
 	toRemove := qualifier.NewSet([]string{"checksum.sri", QualifierLegacyBazelHTTPHeaders, "bazel.canonical_id"})
 	for name := range qualifiers {
 		if strings.HasPrefix(name, QualifierHTTPHeaderPrefix) || strings.HasPrefix(name, QualifierHTTPHeaderURLPrefix) {

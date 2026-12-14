@@ -76,7 +76,7 @@ func (mf *metricsFetcher) updateDurationSeconds(vec prometheus.ObserverVec, code
 	vec.WithLabelValues(code.String(), resourceType).Observe(mf.clock.Now().Sub(timeStart).Seconds())
 }
 
-func (mf *metricsFetcher) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
+func (*metricsFetcher) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
 	resourceType := "N/A"
 	for _, qualifier := range qualifiers {
 		if qualifier.Name == "resource_type" {
