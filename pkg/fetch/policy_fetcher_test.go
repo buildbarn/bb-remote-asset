@@ -9,6 +9,7 @@ import (
 	"github.com/buildbarn/bb-remote-asset/internal/mock"
 	"github.com/buildbarn/bb-remote-asset/pkg/fetch"
 	config "github.com/buildbarn/bb-remote-asset/pkg/proto/configuration/bb_remote_asset/fetch"
+	"github.com/buildbarn/bb-storage/pkg/testutil"
 	"github.com/golang/mock/gomock"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -265,5 +266,105 @@ func TestPolicyFetcherFetchDirectory(t *testing.T) {
 		resp, err := pf.FetchDirectory(ctx, req)
 		require.NoError(t, err)
 		require.Equal(t, wantResp, resp)
+	})
+}
+
+func TestPolicyFetcherAcceptIfChecksumSri(t *testing.T) {
+	ctrl := gomock.NewController(t)
+
+	blobResp := &remoteasset.FetchBlobResponse{
+		Status: status.New(codes.OK, "Success").Proto(),
+	}
+	checksum := []*remoteasset.Qualifier{
+		{Name: "checksum.sri", Value: "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="},
+	}
+	newFetcher := func(t *testing.T, baseFetcher fetch.Fetcher) fetch.Fetcher {
+		pf, err := fetch.NewPolicyFetcher(baseFetcher, &config.FetchPolicy{
+			Rules: []*config.FetchPolicy_Rule{
+				{
+					UriRegex: "https://internal\\.example\\.com/.*",
+					Action:   config.FetchPolicy_ACCEPT,
+				},
+				{
+					UriRegex: "https://denied\\.example\\.com/.*",
+					Action:   config.FetchPolicy_DENY,
+				},
+				{
+					UriRegex: ".*",
+					Action:   config.FetchPolicy_ACCEPT_IF_CHECKSUM_SRI,
+				},
+			},
+		})
+		require.NoError(t, err)
+		return pf
+	}
+
+	t.Run("BlobWithChecksum", func(t *testing.T) {
+		ctx := context.Background()
+		baseFetcher := mock.NewMockFetcher(ctrl)
+		pf := newFetcher(t, baseFetcher)
+
+		req := &remoteasset.FetchBlobRequest{
+			Uris:       []string{"https://example.com/foo.tar.gz"},
+			Qualifiers: checksum,
+		}
+		baseFetcher.EXPECT().FetchBlob(ctx, req).Return(blobResp, nil)
+
+		resp, err := pf.FetchBlob(ctx, req)
+		require.NoError(t, err)
+		require.Equal(t, blobResp, resp)
+	})
+
+	t.Run("BlobWithoutChecksum", func(t *testing.T) {
+		ctx := context.Background()
+		baseFetcher := mock.NewMockFetcher(ctrl)
+		pf := newFetcher(t, baseFetcher)
+
+		_, err := pf.FetchBlob(ctx, &remoteasset.FetchBlobRequest{
+			Uris: []string{"https://example.com/foo.tar.gz"},
+		})
+		testutil.RequireEqualStatus(t, status.Error(codes.PermissionDenied, "Access denied by fetch policy: []string{\"https://example.com/foo.tar.gz\"} may only be fetched with a known checksum"), err)
+	})
+
+	t.Run("BlobWithoutChecksumOtherURIAccepted", func(t *testing.T) {
+		// A URI that an ACCEPT rule matches is still fetched.
+		ctx := context.Background()
+		baseFetcher := mock.NewMockFetcher(ctrl)
+		pf := newFetcher(t, baseFetcher)
+
+		baseFetcher.EXPECT().FetchBlob(ctx, &remoteasset.FetchBlobRequest{
+			Uris: []string{"https://internal.example.com/foo.tar.gz"},
+		}).Return(blobResp, nil)
+
+		resp, err := pf.FetchBlob(ctx, &remoteasset.FetchBlobRequest{
+			Uris: []string{"https://example.com/foo.tar.gz", "https://internal.example.com/foo.tar.gz"},
+		})
+		require.NoError(t, err)
+		require.Equal(t, blobResp, resp)
+	})
+
+	t.Run("BlobDeniedAndUnpinned", func(t *testing.T) {
+		// The error names the URIs a checksum would have let through.
+		ctx := context.Background()
+		baseFetcher := mock.NewMockFetcher(ctrl)
+		pf := newFetcher(t, baseFetcher)
+
+		_, err := pf.FetchBlob(ctx, &remoteasset.FetchBlobRequest{
+			Uris: []string{"https://denied.example.com/foo.tar.gz", "https://example.com/foo.tar.gz"},
+		})
+		testutil.RequireEqualStatus(t, status.Error(codes.PermissionDenied, "Access denied by fetch policy: []string{\"https://example.com/foo.tar.gz\"} may only be fetched with a known checksum"), err)
+	})
+
+	t.Run("DirectoryWithChecksum", func(t *testing.T) {
+		// checksum.sri does not pin a directory, so it is always denied.
+		ctx := context.Background()
+		baseFetcher := mock.NewMockFetcher(ctrl)
+		pf := newFetcher(t, baseFetcher)
+
+		_, err := pf.FetchDirectory(ctx, &remoteasset.FetchDirectoryRequest{
+			Uris:       []string{"https://example.com/repo.git"},
+			Qualifiers: checksum,
+		})
+		testutil.RequireEqualStatus(t, status.Error(codes.PermissionDenied, "Access denied by fetch policy: []string{\"https://example.com/repo.git\"} may only be fetched as files with a known checksum, not as directories"), err)
 	})
 }
