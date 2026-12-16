@@ -14,15 +14,15 @@ import (
 
 type assetBlobReplicatorCreator struct{}
 
-func (brc assetBlobReplicatorCreator) GetDigestKeyFormat() digest.KeyFormat {
+func (assetBlobReplicatorCreator) GetDigestKeyFormat() digest.KeyFormat {
 	return digest.KeyWithInstance
 }
 
-func (brc assetBlobReplicatorCreator) NewCustomBlobReplicator(terminationGroup program.Group, configuration *pb.BlobReplicatorConfiguration, source blobstore.BlobAccess[*asset.Asset], sink configuration.BlobAccessInfo[*asset.Asset]) (replication.BlobReplicator[*asset.Asset], error) {
+func (assetBlobReplicatorCreator) NewCustomBlobReplicator(terminationGroup program.Group, configuration *pb.BlobReplicatorConfiguration, source blobstore.BlobAccess[*asset.Asset], sink configuration.BlobAccessInfo[*asset.Asset]) (replication.BlobReplicator[*asset.Asset], error) {
 	return nil, status.Error(codes.InvalidArgument, "Configuration did not contain a supported replicator")
 }
 
-func (brc assetBlobReplicatorCreator) GetStorageTypeName() string {
+func (assetBlobReplicatorCreator) GetStorageTypeName() string {
 	return "asset"
 }
 

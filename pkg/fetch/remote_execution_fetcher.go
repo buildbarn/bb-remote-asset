@@ -281,6 +281,6 @@ func (rf *remoteExecutionFetcher) FetchDirectory(ctx context.Context, req *remot
 	}, nil
 }
 
-func (rf *remoteExecutionFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
+func (*remoteExecutionFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
 	return qualifier.Difference(qualifiers, qualifier.NewSet([]string{"resource_type", "vcs.branch", "vcs.commit", "auth.basic.username", "auth.basic.password", "checksum.sri"}))
 }

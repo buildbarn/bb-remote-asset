@@ -204,7 +204,7 @@ func (rs *actionCacheAssetStore) assetToActionResult(ctx context.Context, data *
 }
 
 // Convert an ActionResult proto to an Asset
-func (rs *actionCacheAssetStore) actionResultToAsset(a *remoteexecution.ActionResult) (*asset.Asset, error) {
+func (*actionCacheAssetStore) actionResultToAsset(a *remoteexecution.ActionResult) (*asset.Asset, error) {
 	digest := &remoteexecution.Digest{}
 	assetType := asset.Asset_DIRECTORY
 
