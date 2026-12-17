@@ -85,8 +85,8 @@ type FetcherConfiguration struct {
 	//	*FetcherConfiguration_RemoteExecution
 	Backend           isFetcherConfiguration_Backend `protobuf_oneof:"backend"`
 	Policy            *FetchPolicy                   `protobuf:"bytes,5,opt,name=policy,proto3" json:"policy,omitempty"`
-	LoggedHeaderNames []string                       `protobuf:"bytes,6,rep,name=logged_header_names,json=loggedHeaderNames,proto3" json:"logged_header_names,omitempty"`
-	LogFetches        bool                           `protobuf:"varint,7,opt,name=log_fetches,json=logFetches,proto3" json:"log_fetches,omitempty"`
+	LogFetches        bool                           `protobuf:"varint,6,opt,name=log_fetches,json=logFetches,proto3" json:"log_fetches,omitempty"`
+	LoggedHeaderNames []string                       `protobuf:"bytes,7,rep,name=logged_header_names,json=loggedHeaderNames,proto3" json:"logged_header_names,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -162,18 +162,18 @@ func (x *FetcherConfiguration) GetPolicy() *FetchPolicy {
 	return nil
 }
 
-func (x *FetcherConfiguration) GetLoggedHeaderNames() []string {
-	if x != nil {
-		return x.LoggedHeaderNames
-	}
-	return nil
-}
-
 func (x *FetcherConfiguration) GetLogFetches() bool {
 	if x != nil {
 		return x.LogFetches
 	}
 	return false
+}
+
+func (x *FetcherConfiguration) GetLoggedHeaderNames() []string {
+	if x != nil {
+		return x.LoggedHeaderNames
+	}
+	return nil
 }
 
 type isFetcherConfiguration_Backend interface {
@@ -391,10 +391,10 @@ const file_github_com_buildbarn_bb_remote_asset_pkg_proto_configuration_bb_remot
 	"\x04http\x18\x02 \x01(\v2\\.buildbarn.configuration.bb_remote_asset.fetch.FetcherConfiguration.HttpFetcherConfigurationH\x00R\x04http\x12*\n" +
 	"\x05error\x18\x03 \x01(\v2\x12.google.rpc.StatusH\x00R\x05error\x12\x94\x01\n" +
 	"\x10remote_execution\x18\x04 \x01(\v2g.buildbarn.configuration.bb_remote_asset.fetch.FetcherConfiguration.RemoteExecutionFetcherConfigurationH\x00R\x0fremoteExecution\x12R\n" +
-	"\x06policy\x18\x05 \x01(\v2:.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicyR\x06policy\x12.\n" +
-	"\x13logged_header_names\x18\x06 \x03(\tR\x11loggedHeaderNames\x12\x1f\n" +
-	"\vlog_fetches\x18\a \x01(\bR\n" +
-	"logFetches\x1ar\n" +
+	"\x06policy\x18\x05 \x01(\v2:.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicyR\x06policy\x12\x1f\n" +
+	"\vlog_fetches\x18\x06 \x01(\bR\n" +
+	"logFetches\x12.\n" +
+	"\x13logged_header_names\x18\a \x03(\tR\x11loggedHeaderNames\x1ar\n" +
 	"\x18HttpFetcherConfiguration\x12J\n" +
 	"\x06client\x18\x03 \x01(\v22.buildbarn.configuration.http.client.ConfigurationR\x06clientJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\x1a\x83\x01\n" +
 	"#RemoteExecutionFetcherConfiguration\x12\\\n" +
