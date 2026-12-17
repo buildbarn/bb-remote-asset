@@ -74,15 +74,12 @@ func NewFetcherFromConfiguration(configuration *pb.FetcherConfiguration,
 			return nil, err
 		}
 	}
+	fetcher = fetch.NewValidatingFetcher(fetcher)
+	if configuration.GetLogFetches() {
+		fetcher = fetch.NewLoggingFetcher(fetcher, configuration.GetLoggedHeaderNames())
+	}
 	return fetch.NewAuthorizingFetcher(
-		fetch.NewMetricsFetcher(
-			fetch.NewLoggingFetcher(
-				fetch.NewValidatingFetcher(fetcher),
-				configuration.GetLoggedHeaderNames(),
-			),
-			clock.SystemClock,
-			"fetch",
-		),
+		fetch.NewMetricsFetcher(fetcher, clock.SystemClock, "fetch"),
 		fetchAuthorizer,
 	), nil
 }
