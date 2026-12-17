@@ -83,10 +83,11 @@ type FetcherConfiguration struct {
 	//	*FetcherConfiguration_Http
 	//	*FetcherConfiguration_Error
 	//	*FetcherConfiguration_RemoteExecution
-	Backend       isFetcherConfiguration_Backend `protobuf_oneof:"backend"`
-	Policy        *FetchPolicy                   `protobuf:"bytes,5,opt,name=policy,proto3" json:"policy,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Backend         isFetcherConfiguration_Backend `protobuf_oneof:"backend"`
+	Policy          *FetchPolicy                   `protobuf:"bytes,5,opt,name=policy,proto3" json:"policy,omitempty"`
+	CacheByChecksum bool                           `protobuf:"varint,6,opt,name=cache_by_checksum,json=cacheByChecksum,proto3" json:"cache_by_checksum,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FetcherConfiguration) Reset() {
@@ -158,6 +159,13 @@ func (x *FetcherConfiguration) GetPolicy() *FetchPolicy {
 		return x.Policy
 	}
 	return nil
+}
+
+func (x *FetcherConfiguration) GetCacheByChecksum() bool {
+	if x != nil {
+		return x.CacheByChecksum
+	}
+	return false
 }
 
 type isFetcherConfiguration_Backend interface {
@@ -370,12 +378,13 @@ var File_github_com_buildbarn_bb_remote_asset_pkg_proto_configuration_bb_remote_
 
 const file_github_com_buildbarn_bb_remote_asset_pkg_proto_configuration_bb_remote_asset_fetch_fetcher_proto_rawDesc = "" +
 	"\n" +
-	"`github.com/buildbarn/bb-remote-asset/pkg/proto/configuration/bb_remote_asset/fetch/fetcher.proto\x12-buildbarn.configuration.bb_remote_asset.fetch\x1a\x17google/rpc/status.proto\x1aGgithub.com/buildbarn/bb-storage/pkg/proto/configuration/grpc/grpc.proto\x1aPgithub.com/buildbarn/bb-storage/pkg/proto/configuration/http/client/client.proto\"\xac\x05\n" +
+	"`github.com/buildbarn/bb-remote-asset/pkg/proto/configuration/bb_remote_asset/fetch/fetcher.proto\x12-buildbarn.configuration.bb_remote_asset.fetch\x1a\x17google/rpc/status.proto\x1aGgithub.com/buildbarn/bb-storage/pkg/proto/configuration/grpc/grpc.proto\x1aPgithub.com/buildbarn/bb-storage/pkg/proto/configuration/http/client/client.proto\"\xd8\x05\n" +
 	"\x14FetcherConfiguration\x12r\n" +
 	"\x04http\x18\x02 \x01(\v2\\.buildbarn.configuration.bb_remote_asset.fetch.FetcherConfiguration.HttpFetcherConfigurationH\x00R\x04http\x12*\n" +
 	"\x05error\x18\x03 \x01(\v2\x12.google.rpc.StatusH\x00R\x05error\x12\x94\x01\n" +
 	"\x10remote_execution\x18\x04 \x01(\v2g.buildbarn.configuration.bb_remote_asset.fetch.FetcherConfiguration.RemoteExecutionFetcherConfigurationH\x00R\x0fremoteExecution\x12R\n" +
-	"\x06policy\x18\x05 \x01(\v2:.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicyR\x06policy\x1ar\n" +
+	"\x06policy\x18\x05 \x01(\v2:.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicyR\x06policy\x12*\n" +
+	"\x11cache_by_checksum\x18\x06 \x01(\bR\x0fcacheByChecksum\x1ar\n" +
 	"\x18HttpFetcherConfiguration\x12J\n" +
 	"\x06client\x18\x03 \x01(\v22.buildbarn.configuration.http.client.ConfigurationR\x06clientJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\x1a\x83\x01\n" +
 	"#RemoteExecutionFetcherConfiguration\x12\\\n" +

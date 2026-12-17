@@ -41,6 +41,19 @@ message FetcherConfiguration {
   // Optional: A policy to restrict or force refresh of fetched assets.
   FetchPolicy policy = 5;
 
+  // Optional: with an asset store, also cache a fetched blob under its
+  // checksum.sri qualifier (and its bazel.canonical_id qualifier, if
+  // any), independent of its URIs. A later FetchBlob request with the
+  // same qualifiers is then served from the cache even if its URIs
+  // differ, such as presigned URLs that change on every request. A blob
+  // is cached this way only if the checksum uses the hash function of
+  // the CAS and matches the blob's digest.
+  //
+  // This lets any client that knows a blob's checksum obtain the blob,
+  // whatever URIs it sends, in the same way the CAS serves any client
+  // that knows a digest.
+  bool cache_by_checksum = 6;
+
   message HttpFetcherConfiguration {
     // Formerly used to specify CAS
     reserved 1;
