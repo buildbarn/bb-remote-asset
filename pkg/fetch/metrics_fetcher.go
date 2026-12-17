@@ -25,7 +25,8 @@ var (
 			Help:      "Size of blobs fetched using the http fetcher, in bytes",
 			Buckets:   prometheus.ExponentialBuckets(1.0, 2.0, 33),
 		},
-		[]string{"name", "operation", "resource_type"})
+		[]string{"name", "operation", "resource_type"},
+	)
 	blobAccessOperationsDurationSeconds = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Namespace: "buildbarn",
@@ -34,7 +35,8 @@ var (
 			Help:      "Amount of time spent per operation on fetching remote assets, in seconds.",
 			Buckets:   util.DecimalExponentialBuckets(-3, 6, 2),
 		},
-		[]string{"name", "operation", "status", "resource_type"})
+		[]string{"name", "operation", "status", "resource_type"},
+	)
 )
 
 type metricsFetcher struct {
@@ -74,7 +76,7 @@ func (mf *metricsFetcher) updateDurationSeconds(vec prometheus.ObserverVec, code
 	vec.WithLabelValues(code.String(), resourceType).Observe(mf.clock.Now().Sub(timeStart).Seconds())
 }
 
-func (mf *metricsFetcher) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
+func (*metricsFetcher) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
 	resourceType := "N/A"
 	for _, qualifier := range qualifiers {
 		if qualifier.Name == "resource_type" {

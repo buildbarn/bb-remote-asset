@@ -24,7 +24,8 @@ var (
 			Help:      "Size of blobs being pushed, in bytes.",
 			Buckets:   prometheus.ExponentialBuckets(1.0, 2.0, 33),
 		},
-		[]string{"name", "operation", "resource_type"})
+		[]string{"name", "operation", "resource_type"},
+	)
 	pushServerOperationsDurationSeconds = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Namespace: "buildbarn",
@@ -33,7 +34,8 @@ var (
 			Help:      "Amount of time spent per operation on pushing remote assets, in seconds.",
 			Buckets:   util.DecimalExponentialBuckets(-3, 6, 2),
 		},
-		[]string{"name", "operation", "grpc_code", "resource_type"})
+		[]string{"name", "operation", "grpc_code", "resource_type"},
+	)
 
 	// todo(arlyon): directory size?
 )
@@ -76,7 +78,7 @@ func (s *metricsAssetPushServer) updateDurationSeconds(vec prometheus.ObserverVe
 	vec.WithLabelValues(code.String(), resourceType).Observe(s.clock.Now().Sub(timeStart).Seconds())
 }
 
-func (s *metricsAssetPushServer) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
+func (*metricsAssetPushServer) updateBlobSizeBytes(vec prometheus.ObserverVec, blobSize float64, qualifiers []*remoteasset.Qualifier) {
 	resourceType := "N/A"
 	for _, qualifier := range qualifiers {
 		if qualifier.Name == "resource_type" {

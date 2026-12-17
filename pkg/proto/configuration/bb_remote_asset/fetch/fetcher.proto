@@ -38,6 +38,9 @@ message FetcherConfiguration {
     RemoteExecutionFetcherConfiguration remote_execution = 4;
   }
 
+  // Optional: A policy to restrict or force refresh of fetched assets.
+  FetchPolicy policy = 5;
+
   // Optional: Names of HTTP headers (case-insensitive) whose values
   // are permitted to be written to the log.
   //
@@ -46,7 +49,7 @@ message FetcherConfiguration {
   // values (e.g. "Authorization" tokens).
   // By default, the values of all such headers are redacted from the log.
   // Add a header name to this list to permit its value to be logged.
-  repeated string logged_header_names = 5;
+  repeated string logged_header_names = 6;
 
   message HttpFetcherConfiguration {
     // Formerly used to specify CAS
@@ -63,4 +66,20 @@ message FetcherConfiguration {
   message RemoteExecutionFetcherConfiguration {
     buildbarn.configuration.grpc.ClientConfiguration execution_client = 2;
   }
+}
+
+message FetchPolicy {
+  enum Action {
+    ACTION_UNSPECIFIED = 0;
+    ACCEPT = 1;
+    ACCEPT_REFRESH = 2;
+    DENY = 3;
+  }
+
+  message Rule {
+    string uri_regex = 1;
+    Action action = 2;
+  }
+
+  repeated Rule rules = 1;
 }

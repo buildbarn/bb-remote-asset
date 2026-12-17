@@ -29,6 +29,6 @@ func (ef *errorFetcher) FetchDirectory(ctx context.Context, req *remoteasset.Fet
 	return nil, status.ErrorProto(ef.err)
 }
 
-func (ef *errorFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
+func (*errorFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Set {
 	return qualifier.Set{}
 }
