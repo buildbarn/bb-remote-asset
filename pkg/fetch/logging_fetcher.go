@@ -2,8 +2,6 @@ package fetch
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"log"
 	"strings"
 
@@ -21,8 +19,9 @@ type loggingFetcher struct {
 
 // NewLoggingFetcher creates a fetcher which logs requests and results.
 //
-// Qualifier values that carry HTTP header contents which may contain secrets such as "Authorization" tokens.
-// Their values are redacted from the log unless the corresponding header name is present in loggedHeaderNames.
+// HTTP header qualifiers may contain secrets such as "Authorization"
+// tokens, so their values are redacted from the log unless the header
+// name is present in loggedHeaderNames.
 func NewLoggingFetcher(fetcher Fetcher, loggedHeaderNames []string) Fetcher {
 	names := make(map[string]struct{}, len(loggedHeaderNames))
 	for _, name := range loggedHeaderNames {
@@ -60,62 +59,40 @@ func (lf *loggingFetcher) CheckQualifiers(qualifiers qualifier.Set) qualifier.Se
 	return lf.fetcher.CheckQualifiers(qualifiers)
 }
 
-func (lf *loggingFetcher) isHeaderNameLogged(headerName string) bool {
-	_, ok := lf.loggedHeaderNames[strings.ToLower(headerName)]
-	return ok
-}
-
-// redactQualifiers formats qualifiers for logging,
-// redacting the values of any HTTP header qualifiers whose header name isn't whitelisted.
-func (lf *loggingFetcher) redactQualifiers(qualifiers []*remoteasset.Qualifier) string {
-	parts := make([]string, 0, len(qualifiers))
+// redactQualifiers returns a copy of the qualifiers for logging, with
+// the values of HTTP header qualifiers redacted unless the header name
+// is permitted to be logged.
+func (lf *loggingFetcher) redactQualifiers(qualifiers []*remoteasset.Qualifier) []*remoteasset.Qualifier {
+	redacted := make([]*remoteasset.Qualifier, 0, len(qualifiers))
 	for _, q := range qualifiers {
-		parts = append(parts, fmt.Sprintf("name:%q value:%q", q.Name, lf.redactQualifierValue(q)))
+		redacted = append(redacted, &remoteasset.Qualifier{
+			Name:  q.Name,
+			Value: lf.redactQualifierValue(q),
+		})
 	}
-	return "[" + strings.Join(parts, " ") + "]"
+	return redacted
 }
 
 func (lf *loggingFetcher) redactQualifierValue(q *remoteasset.Qualifier) string {
 	switch {
 	case q.Name == QualifierLegacyBazelHTTPHeaders:
-		return lf.redactLegacyAuthHeaders(q.Value)
-	case strings.HasPrefix(q.Name, QualifierHTTPHeaderURLPrefix):
-		_, header, err := parseHTTPHeaderURLQualifierName(q.Name)
-		if err != nil || !lf.isHeaderNameLogged(header) {
-			return redactedValue
-		}
-		return q.Value
+		return redactedValue
 	case strings.HasPrefix(q.Name, QualifierHTTPHeaderPrefix):
-		header := strings.TrimPrefix(q.Name, QualifierHTTPHeaderPrefix)
-		if !lf.isHeaderNameLogged(header) {
+		return lf.redactHeaderValue(strings.TrimPrefix(q.Name, QualifierHTTPHeaderPrefix), q.Value)
+	case strings.HasPrefix(q.Name, QualifierHTTPHeaderURLPrefix):
+		_, header, ok := strings.Cut(strings.TrimPrefix(q.Name, QualifierHTTPHeaderURLPrefix), ":")
+		if !ok {
 			return redactedValue
 		}
-		return q.Value
+		return lf.redactHeaderValue(header, q.Value)
 	default:
 		return q.Value
 	}
 }
 
-// redactLegacyAuthHeaders redacts the header values carried by a legacy
-// "bazel.auth_headers" qualifier, keeping only whitelisted header names.
-func (lf *loggingFetcher) redactLegacyAuthHeaders(value string) string {
-	ah, err := NewAuthHeadersFromQualifier(value)
-	if err != nil {
-		return redactedValue
+func (lf *loggingFetcher) redactHeaderValue(header, value string) string {
+	if _, ok := lf.loggedHeaderNames[strings.ToLower(header)]; ok {
+		return value
 	}
-	redacted := NewAuthHeaders()
-	for uri, headers := range *ah {
-		for header, v := range headers {
-			if lf.isHeaderNameLogged(header) {
-				redacted.AddHeader(uri, header, v)
-			} else {
-				redacted.AddHeader(uri, header, redactedValue)
-			}
-		}
-	}
-	b, err := json.Marshal(redacted)
-	if err != nil {
-		return redactedValue
-	}
-	return string(b)
+	return redactedValue
 }

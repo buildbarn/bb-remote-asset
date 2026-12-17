@@ -44,11 +44,11 @@ message FetcherConfiguration {
   // Optional: Names of HTTP headers (case-insensitive) whose values
   // are permitted to be written to the log.
   //
-  // Qualifiers such as "http_header:<name>", "http_header_url:<idx>:<name>"
-  // and the legacy "bazel.auth_headers" may carry sensitive
-  // values (e.g. "Authorization" tokens).
-  // By default, the values of all such headers are redacted from the log.
-  // Add a header name to this list to permit its value to be logged.
+  // The values of "http_header:<name>" and
+  // "http_header_url:<idx>:<name>" qualifiers may contain secrets such
+  // as "Authorization" tokens, so they are redacted from the log unless
+  // the header name is listed here. The value of the legacy
+  // "bazel.auth_headers" qualifier is always redacted.
   repeated string logged_header_names = 6;
 
   message HttpFetcherConfiguration {
