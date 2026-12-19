@@ -41,6 +41,23 @@ message FetcherConfiguration {
   // Optional: A policy to restrict or force refresh of fetched assets.
   FetchPolicy policy = 5;
 
+  // If set, log every fetch request (URIs and qualifiers) and its
+  // resulting status code.
+  //
+  // This is disabled by default, as it can generate excessive log
+  // volume on high-throughput instances.
+  bool log_fetches = 6;
+
+  // Optional: Names of HTTP headers (case-insensitive) whose values
+  // are permitted to be written to the log when log_fetches is set.
+  //
+  // The values of "http_header:<name>" and
+  // "http_header_url:<idx>:<name>" qualifiers may contain secrets such
+  // as "Authorization" tokens, so they are redacted from the log unless
+  // the header name is listed here. The value of the legacy
+  // "bazel.auth_headers" qualifier is always redacted.
+  repeated string logged_header_names = 7;
+
   message HttpFetcherConfiguration {
     // Formerly used to specify CAS
     reserved 1;
