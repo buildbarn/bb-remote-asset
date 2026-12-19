@@ -81,6 +81,14 @@ message FetchPolicy {
     ACCEPT = 1;
     ACCEPT_REFRESH = 2;
     DENY = 3;
+
+    // Accept the URI in FetchBlob requests that carry a checksum.sri
+    // qualifier, and deny it otherwise, so that only blobs pinned by
+    // their hash are fetched. This rule checks only that the qualifier
+    // is present; the HTTP fetcher verifies the fetched content against
+    // it. FetchDirectory requests are always denied, as checksum.sri
+    // does not pin a directory's contents.
+    ACCEPT_IF_CHECKSUM_SRI = 4;
   }
 
   message Rule {
