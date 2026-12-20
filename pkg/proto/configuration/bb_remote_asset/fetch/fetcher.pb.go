@@ -27,10 +27,11 @@ const (
 type FetchPolicy_Action int32
 
 const (
-	FetchPolicy_ACTION_UNSPECIFIED FetchPolicy_Action = 0
-	FetchPolicy_ACCEPT             FetchPolicy_Action = 1
-	FetchPolicy_ACCEPT_REFRESH     FetchPolicy_Action = 2
-	FetchPolicy_DENY               FetchPolicy_Action = 3
+	FetchPolicy_ACTION_UNSPECIFIED     FetchPolicy_Action = 0
+	FetchPolicy_ACCEPT                 FetchPolicy_Action = 1
+	FetchPolicy_ACCEPT_REFRESH         FetchPolicy_Action = 2
+	FetchPolicy_DENY                   FetchPolicy_Action = 3
+	FetchPolicy_ACCEPT_IF_CHECKSUM_SRI FetchPolicy_Action = 4
 )
 
 // Enum value maps for FetchPolicy_Action.
@@ -40,12 +41,14 @@ var (
 		1: "ACCEPT",
 		2: "ACCEPT_REFRESH",
 		3: "DENY",
+		4: "ACCEPT_IF_CHECKSUM_SRI",
 	}
 	FetchPolicy_Action_value = map[string]int32{
-		"ACTION_UNSPECIFIED": 0,
-		"ACCEPT":             1,
-		"ACCEPT_REFRESH":     2,
-		"DENY":               3,
+		"ACTION_UNSPECIFIED":     0,
+		"ACCEPT":                 1,
+		"ACCEPT_REFRESH":         2,
+		"DENY":                   3,
+		"ACCEPT_IF_CHECKSUM_SRI": 4,
 	}
 )
 
@@ -399,18 +402,19 @@ const file_github_com_buildbarn_bb_remote_asset_pkg_proto_configuration_bb_remot
 	"\x06client\x18\x03 \x01(\v22.buildbarn.configuration.http.client.ConfigurationR\x06clientJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\x1a\x83\x01\n" +
 	"#RemoteExecutionFetcherConfiguration\x12\\\n" +
 	"\x10execution_client\x18\x02 \x01(\v21.buildbarn.configuration.grpc.ClientConfigurationR\x0fexecutionClientB\t\n" +
-	"\abackendJ\x04\b\x01\x10\x02\"\xb0\x02\n" +
+	"\abackendJ\x04\b\x01\x10\x02\"\xcc\x02\n" +
 	"\vFetchPolicy\x12U\n" +
 	"\x05rules\x18\x01 \x03(\v2?.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicy.RuleR\x05rules\x1a~\n" +
 	"\x04Rule\x12\x1b\n" +
 	"\turi_regex\x18\x01 \x01(\tR\buriRegex\x12Y\n" +
-	"\x06action\x18\x02 \x01(\x0e2A.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicy.ActionR\x06action\"J\n" +
+	"\x06action\x18\x02 \x01(\x0e2A.buildbarn.configuration.bb_remote_asset.fetch.FetchPolicy.ActionR\x06action\"f\n" +
 	"\x06Action\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
 	"\x06ACCEPT\x10\x01\x12\x12\n" +
 	"\x0eACCEPT_REFRESH\x10\x02\x12\b\n" +
-	"\x04DENY\x10\x03BTZRgithub.com/buildbarn/bb-remote-asset/pkg/proto/configuration/bb_remote_asset/fetchb\x06proto3"
+	"\x04DENY\x10\x03\x12\x1a\n" +
+	"\x16ACCEPT_IF_CHECKSUM_SRI\x10\x04BTZRgithub.com/buildbarn/bb-remote-asset/pkg/proto/configuration/bb_remote_asset/fetchb\x06proto3"
 
 var (
 	file_github_com_buildbarn_bb_remote_asset_pkg_proto_configuration_bb_remote_asset_fetch_fetcher_proto_rawDescOnce sync.Once
