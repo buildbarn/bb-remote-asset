@@ -6,6 +6,7 @@ go_library(
         "auth_headers.go",
         "authorizing_fetcher.go",
         "caching_fetcher.go",
+        "coalescing_fetcher.go",
         "error_fetcher.go",
         "fetcher.go",
         "http_fetcher.go",
@@ -50,6 +51,8 @@ go_test(
     srcs = [
         "authorizing_fetcher_test.go",
         "caching_fetcher_test.go",
+        "coalescing_fetcher_test.go",
+        "export_test.go",
         "http_fetcher_test.go",
         "logging_fetcher_test.go",
         "policy_fetcher_test.go",

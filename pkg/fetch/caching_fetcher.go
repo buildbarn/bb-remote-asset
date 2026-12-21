@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	remoteasset "github.com/bazelbuild/remote-apis/build/bazel/remote/asset/v1"
+	remoteexecution "github.com/bazelbuild/remote-apis/build/bazel/remote/execution/v2"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -25,7 +26,9 @@ type cachingFetcher struct {
 }
 
 // NewCachingFetcher creates a decorator for remoteasset.FetchServer implementations to avoid having to fetch the
-// blob remotely multiple times
+// blob remotely multiple times. Blobs are also cached by checksum.sri, so
+// requests whose URIs change on every call, such as presigned URLs, still
+// hit the cache.
 func NewCachingFetcher(fetcher Fetcher, assetStore storage.AssetStore) Fetcher {
 	return &cachingFetcher{
 		fetcher:    fetcher,
@@ -66,6 +69,21 @@ func (cf *cachingFetcher) FetchBlob(ctx context.Context, req *remoteasset.FetchB
 		}, nil
 	}
 
+	checksumRef := checksumAssetReference(req.Qualifiers)
+	if checksumRef != nil {
+		assetData, err := getAndCheckAssetReference(ctx, cf.assetStore, checksumRef, digestFunction, oldestContentAccepted)
+		if err == nil {
+			// None of the request's URIs was used to fetch this blob.
+			return &remoteasset.FetchBlobResponse{
+				Status:         status.New(codes.OK, "Blob fetched successfully from asset cache by checksum").Proto(),
+				Qualifiers:     req.Qualifiers,
+				BlobDigest:     assetData.Digest,
+				DigestFunction: digestFunction.GetEnumValue(),
+			}, nil
+		}
+		allCachingErrors = append(allCachingErrors, err)
+	}
+
 	// Cache Miss
 	// Fetch from wrapped fetcher
 	response, err := cf.fetcher.FetchBlob(ctx, req)
@@ -82,23 +100,65 @@ func (cf *cachingFetcher) FetchBlob(ctx context.Context, req *remoteasset.FetchB
 		return response, nil
 	}
 
-	// Cache fetched blob with single URI
-	assetRef := storage.NewAssetReference([]string{response.Uri}, removeVolatileQualifiers(response.Qualifiers))
+	// Cache fetched blob with single URI. The URI is empty for a request
+	// that joined a coalesced fetch by checksum.
+	stableQualifiers := removeVolatileQualifiers(response.Qualifiers)
 	assetData := storage.NewBlobAsset(response.BlobDigest, getDefaultTimestamp())
-	err = cf.assetStore.Put(ctx, assetRef, assetData, digestFunction)
-	if err != nil {
-		return response, err
+	if response.Uri != "" {
+		err = cf.assetStore.Put(ctx, storage.NewAssetReference([]string{response.Uri}, stableQualifiers), assetData, digestFunction)
+		if err != nil {
+			return response, err
+		}
 	}
 	if len(req.Uris) > 1 {
 		// Cache fetched blob with list of URIs
-		assetRef = storage.NewAssetReference(req.Uris, assetRef.Qualifiers)
+		assetRef := storage.NewAssetReference(req.Uris, stableQualifiers)
 		err = cf.assetStore.Put(ctx, assetRef, assetData, digestFunction)
 		if err != nil {
 			return response, err
 		}
 	}
 
+	// The wrapped fetcher may not have verified the checksum.
+	if checksumRef != nil && blobMatchesChecksum(req.Qualifiers, response.BlobDigest, digestFunction) {
+		err = cf.assetStore.Put(ctx, checksumRef, assetData, digestFunction)
+		if err != nil {
+			return response, err
+		}
+	}
+
 	return response, nil
+}
+
+// checksumAssetReference returns the reference a blob is cached under by
+// checksum, or nil without a checksum.sri qualifier. bazel.canonical_id is
+// part of the key because Bazel's repository cache requires it to match too.
+func checksumAssetReference(qualifiers []*remoteasset.Qualifier) *asset.AssetReference {
+	var keyQualifiers []*remoteasset.Qualifier
+	hasChecksum := false
+	for _, q := range qualifiers {
+		switch q.Name {
+		case "checksum.sri":
+			hasChecksum = true
+			keyQualifiers = append(keyQualifiers, q)
+		case "bazel.canonical_id":
+			keyQualifiers = append(keyQualifiers, q)
+		}
+	}
+	if !hasChecksum {
+		return nil
+	}
+	return storage.NewAssetReference(nil, keyQualifiers)
+}
+
+// blobMatchesChecksum reports whether blobDigest has the hash named by the
+// checksum.sri qualifier.
+func blobMatchesChecksum(qualifiers []*remoteasset.Qualifier, blobDigest *remoteexecution.Digest, digestFunction digest.Function) bool {
+	expectedHash, checksumFunction, err := getChecksumSri(qualifiers)
+	if err != nil || expectedHash == "" || blobDigest == nil {
+		return false
+	}
+	return checksumFunction.GetEnumValue() == digestFunction.GetEnumValue() && blobDigest.Hash == expectedHash
 }
 
 func getAndCheckAsset(
@@ -109,7 +169,16 @@ func getAndCheckAsset(
 	digestFunction digest.Function,
 	oldestContentAccepted time.Time,
 ) (*asset.Asset, error) {
-	assetRef := storage.NewAssetReference([]string{uri}, qualifiers)
+	return getAndCheckAssetReference(ctx, assetStore, storage.NewAssetReference([]string{uri}, qualifiers), digestFunction, oldestContentAccepted)
+}
+
+func getAndCheckAssetReference(
+	ctx context.Context,
+	assetStore storage.AssetStore,
+	assetRef *asset.AssetReference,
+	digestFunction digest.Function,
+	oldestContentAccepted time.Time,
+) (*asset.Asset, error) {
 	assetData, err := assetStore.Get(ctx, assetRef, digestFunction)
 	if err != nil {
 		return nil, err
