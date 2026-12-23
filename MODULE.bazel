@@ -25,12 +25,12 @@ archive_override(
 
 archive_override(
     module_name = "com_github_buildbarn_bb_storage",
-    integrity = "sha256-/XF7zRosJZdo35Bcd0pv3RQOk1HWFLpyIYUs1jSGe5A=",
+    integrity = "sha256-McgFdRqk3nCK2iEvJmtCqX1EC9hN9GXnvkbAYuClE5k=",
     patches = [
         "//:patches/com_buildbarn_bb_storage/workflows.diff",
     ],
-    strip_prefix = "bb-storage-28351a6e1105694158c14d1609ffd95f6fe5b5d2",
-    urls = ["https://github.com/buildbarn/bb-storage/archive/28351a6e1105694158c14d1609ffd95f6fe5b5d2.tar.gz"],
+    strip_prefix = "bb-storage-9480ab9f7bd16e088b221ce1e2906294c9c7bf9d",
+    urls = ["https://github.com/buildbarn/bb-storage/archive/9480ab9f7bd16e088b221ce1e2906294c9c7bf9d.tar.gz"],
 )
 
 single_version_override(
